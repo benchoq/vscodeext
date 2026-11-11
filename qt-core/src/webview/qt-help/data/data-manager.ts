@@ -10,19 +10,27 @@ import {
   getCurrentGlobalAdditionalQtPaths,
   getCurrentGlobalQtInstallationRoot
 } from '@/installation-root';
-import { fsDir, fsFile } from '@/fs-utils';
+import { fsFile } from '@/fs-utils';
 import { DocRootInfo } from '@/webview/shared/qt-help';
-import { QchReader } from './qch-reader';
 import { findDocRoots } from './doc-discovery';
+import { type DocRoot } from './doc-root';
+import { DocRootCache } from './doc-root-cache';
 import { HtmlFullTextIndex } from './text-search';
 
 export class QtHelpDataManager {
-  private _readersPromise: Promise<QchReader[]> = Promise.resolve([]);
+  private readonly _docRoots: DocRootCache;
   private readonly _fullTextIndex = new HtmlFullTextIndex();
   private _fullTextIndexBuild: Promise<void> = Promise.resolve();
-  private _selectedPackage: DocRootInfo | undefined;
+  private _selectedDocRoot: DocRootInfo | undefined;
 
-  constructor(private readonly _context: ExtensionContext) {}
+  constructor(context: ExtensionContext) {
+    const sqlDistPath = path.join(context.extensionPath, 'res/others');
+    this._docRoots = new DocRootCache(sqlDistPath);
+  }
+
+  public get selectedDocRoot() {
+    return this._selectedDocRoot;
+  }
 
   // eslint-disable-next-line @typescript-eslint/class-methods-use-this
   public readAllDocRoots() {
@@ -39,16 +47,24 @@ export class QtHelpDataManager {
   }
 
   public selectDoc(p: DocRootInfo) {
-    if (_.isEqual(this._selectedPackage, p)) {
+    if (_.isEqual(this._selectedDocRoot, p)) {
       return;
     }
 
-    this._selectedPackage = p;
-    this._rebuild(p.fsPath);
+    this._selectedDocRoot = p;
+    this._fullTextIndexBuild = this._fullTextIndex.build(p.fsPath);
+  }
+
+  // Runs 'fn' with any doc root, not only the selected one
+  public async useDocRoot<T>(
+    info: DocRootInfo,
+    fn: (root: DocRoot) => T | Promise<T>
+  ) {
+    return this._docRoots.use(info, fn);
   }
 
   public getHomeUri() {
-    const base = this._selectedPackage?.fsPath ?? '';
+    const base = this._selectedDocRoot?.fsPath ?? '';
     const home = path.join(base, 'qtdoc/index.html');
     if (path.isAbsolute(home) && fsFile(home).exists()) {
       return Uri.file(home).toString();
@@ -58,33 +74,27 @@ export class QtHelpDataManager {
   }
 
   public async readToc() {
-    const readers = await this._readersPromise;
-    const results = await Promise.all(readers.map((r) => r.readToc()));
+    if (!this._selectedDocRoot) {
+      return [];
+    }
 
-    return results.flat();
+    return this._docRoots.use(this._selectedDocRoot, (r) => r.readToc());
   }
 
   public async readIndexes() {
-    const readers = await this._readersPromise;
-    const results = await Promise.all(readers.map((r) => r.readIndexes()));
+    if (!this._selectedDocRoot) {
+      return [];
+    }
 
-    return results.flat();
+    return this._docRoots.use(this._selectedDocRoot, (r) => r.readIndexes());
   }
 
   public async searchFullText(keyword: string) {
     await this._fullTextIndexBuild;
-    const results = this._fullTextIndex.search(keyword);
-    return Promise.resolve(results);
+    return this._fullTextIndex.search(keyword);
   }
 
-  private _rebuild(docRootDir: string) {
-    const qchFiles = fsDir(docRootDir).findFiles('*.qch');
-    const sqlDistPath = path.join(this._context.extensionPath, 'res/others');
-
-    this._readersPromise = Promise.all(
-      qchFiles.map(async (filePath) => QchReader.create(sqlDistPath, filePath))
-    );
-
-    this._fullTextIndexBuild = this._fullTextIndex.build(docRootDir);
+  public dispose() {
+    this._docRoots.dispose();
   }
 }
