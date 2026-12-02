@@ -39,21 +39,32 @@ export class QmlTraceController {
 
   private readonly _onGetConfigs = async (cmd: Command) => {
     this._reply(cmd, {
-      filePath: this._doc.uri.fsPath,
-      fileName: path.basename(this._doc.uri.fsPath),
-      fileUri: this._panel.webview.asWebviewUri(vscode.Uri.file(this._doc.uri.fsPath)).toString(),
+      filePath: this._doc.tracePath,
+      fileName: path.basename(this._doc.tracePath),
+      fileUri: this._panel.webview
+        .asWebviewUri(vscode.Uri.file(this._doc.tracePath))
+        .toString(),
+      isFolder: this._doc.isFolder,
       additionalDirs: await this._doc.getAdditionalDirs(),
       distDir: this._panel.webview
         .asWebviewUri(this._qtProfilerDistDirUri)
         .toString()
-    })
+    });
   };
 
   private readonly _onReadBytes = (cmd: Command) => {
+    if (this._doc.isFolder) {
+      this._reply(cmd, {
+        filePath: this._doc.tracePath,
+        files: this._doc.readFolder()
+      });
+      return;
+    }
+
     this._reply(cmd, {
       filePath: this._doc.uri.fsPath,
       bytes: new Uint8Array(this._doc.readAll())
-     });
+    });
   };
 
   private readonly _onSetConfigs = (cmd: Command) => {

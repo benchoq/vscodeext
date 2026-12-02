@@ -6,10 +6,12 @@ export type QmlTraceCommandReply =
   | { folders: string[] }
   | { filePath: string; additionalDirs: string[] }
   | { filePath: string; bytes: Uint8Array }
+  | { filePath: string; files: { path: string; bytes: Uint8Array }[] }
   | {
       fileName: string;
       filePath: string;
       fileUri: string;
+      isFolder: boolean;
       additionalDirs: string[];
       distDir: string;
     };

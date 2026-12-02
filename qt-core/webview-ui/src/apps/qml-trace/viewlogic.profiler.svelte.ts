@@ -24,7 +24,7 @@ interface QtWindow {
 export async function load(
   ui: HTMLElement,
   dist: string,
-  bytes: Uint8Array,
+  trace: { bytes: Uint8Array } | { files: { path: string; bytes: Uint8Array }[] },
   fileName: string
 ) {
   const tracePath = `/traces/${fileName}`;
@@ -41,7 +41,22 @@ export async function load(
     locateFile: (p) => `${dist}/${p}`,
     preRun: [module => {
       module.FS.mkdir('/traces');
-      module.FS.writeFile(tracePath, bytes);
+      if ('bytes' in trace) {
+        module.FS.writeFile(tracePath, trace.bytes);
+        return;
+      }
+
+      // A trace folder: recreate it, subfolders included, and open the folder.
+      module.FS.mkdir(tracePath);
+      for (const f of trace.files) {
+        const parts = f.path.split('/');
+        let dir = tracePath;
+        for (const part of parts.slice(0, -1)) {
+          dir = `${dir}/${part}`;
+          try { module.FS.mkdir(dir); } catch { /* exists */ }
+        }
+        module.FS.writeFile(`${tracePath}/${f.path}`, f.bytes);
+      }
     }]
   });
 }

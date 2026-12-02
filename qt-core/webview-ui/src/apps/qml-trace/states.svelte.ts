@@ -3,12 +3,14 @@
 
 export const data = $state({
   bytes: new Uint8Array(),
+  files: [] as { path: string; bytes: Uint8Array }[],
   configs: {
     qtProfiler: {
       distDir: '' // output from asWebviewUri()
     },
 
     fileName: '',
+    isFolder: false,
     filePath: '',
     additionalDirs: [] as string[],
   }

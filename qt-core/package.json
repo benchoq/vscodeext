@@ -51,6 +51,11 @@
     },
     "commands": [
       {
+        "command": "qt-core.openQmlTraceFolder",
+        "title": "%qt-core.command.openQmlTraceFolder.title%",
+        "category": "Qt"
+      },
+      {
         "command": "qt-core.documentationHomepage",
         "title": "%qt-core.command.documentationHomepage.title%",
         "category": "Qt"
@@ -144,6 +149,9 @@
         "selector": [
           {
             "filenamePattern": "*.{qtd,qzt}"
+          },
+          {
+            "filenamePattern": "metadata"
           }
         ]
       },
@@ -372,6 +380,13 @@
       }
     },
     "menus": {
+      "explorer/context": [
+        {
+          "command": "qt-core.openQmlTraceFolder",
+          "when": "explorerResourceIsFolder",
+          "group": "navigation@100"
+        }
+      ],
       "editor/title": [
         {
           "command": "qt-core.openInLinguist",
