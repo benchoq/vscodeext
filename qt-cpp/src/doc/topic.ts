@@ -14,10 +14,17 @@ export interface CMakeDocTopic {
 }
 
 // cpp
-export type CppDocTopicKind =
-  | 'header';
+// export type CppDocTopicKind =
+//   | 'type'
+//   | 'method'
+//   | 'enum-member'
 
-export interface CppDocTopic {
-  kind: CppDocTopicKind;
-  name: string;
-}
+// export interface CppDocTopic {
+//   kind: CppDocTopicKind;
+//   name: string;
+// }
+
+export type CppDocTopic =
+  | { kind: 'type', name: string }
+  | { kind: 'method', name: string, protoType: string, className: string }
+  | { kind: 'enum-member', name: string, namespaceName: string }

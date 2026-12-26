@@ -6,7 +6,7 @@ import {
   commands,
   Uri,
   Range,
-  SymbolKind,
+  // SymbolKind,
   Position as Pos,
   Location as Loc,
   LocationLink as LocLink,
@@ -16,7 +16,12 @@ import {
   SemanticTokensLegend
 } from 'vscode';
 
-interface TopicHintsData {
+export interface TopicHintsData {
+  doc: {
+    line: string;
+    word: string;
+  },
+
   declPath: DocSymbol[];
   typePath: DocSymbol[];
   semanticTokens: {
@@ -25,23 +30,23 @@ interface TopicHintsData {
   }
 };
 
-export class TopicHints {
-  constructor(private readonly _data: TopicHintsData) {}
+// export class TopicHints {
+//   constructor(private readonly _data: TopicHintsData) {}
 
-  public toString() {
-    const brief = (s: DocSymbol): object => ({
-      name: s.name,
-      kind: SymbolKind[s.kind],
-      tags: s.tags,
-    });
+//   public toString() {
+//     const brief = (s: DocSymbol): object => ({
+//       name: s.name,
+//       kind: SymbolKind[s.kind],
+//       tags: s.tags,
+//     });
 
-    return JSON.stringify({
-      def: this._data.declPath.map(brief),
-      typeDef: this._data.typePath.map(brief),
-      semantic: this._data.semanticTokens
-    }, null, 2);
-  }
-}
+//     return JSON.stringify({
+//       def: this._data.declPath.map(brief),
+//       typeDef: this._data.typePath.map(brief),
+//       semantic: this._data.semanticTokens
+//     }, null, 2);
+//   }
+// }
 
 export async function buildTopicHints(doc: TextDoc, pos: Pos) {
   const loc = new Loc(doc.uri, pos);
@@ -50,14 +55,20 @@ export async function buildTopicHints(doc: TextDoc, pos: Pos) {
   const typeDef = await findDefinitionPath(loc, 'typedef');
   const semantic = await readTokenAt(loc.uri, pos);
 
-  return new TopicHints({
+  const r = doc.getWordRangeAtPosition(pos);
+
+  return {
+    doc: {
+      line: doc.lineAt(pos.line).text,
+      word: r ? doc.getText(r) : ''
+    },
     declPath: def ?? [],
     typePath: typeDef ?? [],
     semanticTokens: {
       type: semantic?.foundType ?? '',
       modifiers: semantic?.foundModifiers ?? []
     }
-  });
+  } as TopicHintsData;
 }
 
 // symbol

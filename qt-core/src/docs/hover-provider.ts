@@ -38,8 +38,8 @@ class QtHoverProvider implements vscode.HoverProvider {
 
 export function registerQtDocsHoverProvider(context: vscode.ExtensionContext) {
   const generalSelector = [
-    { language: 'h' },
-    { language: 'cpp' },
+    // { language: 'h' },
+    // { language: 'cpp' },
     { language: 'qt-ui' },
     { language: 'python' }
   ];

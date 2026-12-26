@@ -282,7 +282,16 @@
           "source.cpp"
         ]
       }
-    ]
+    ],
+    "icons": {
+      "qt-logo": {
+        "description": "Qt logo",
+        "default": {
+          "fontPath": "res/icons/qt-icons.woff",
+          "fontCharacter": "\\e000"
+        }
+      }
+    }
   },
   "taskDefinitions": [
     {
