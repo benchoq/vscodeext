@@ -12,8 +12,9 @@ import {
 } from 'vscode';
 
 import { createMarkdownString, showAutoDismissNotification } from 'qt-lib';
-import { CMakeDocFinder } from './finder';
 import { CMakeDocTopic } from './topic';
+import { CMakeDocFinder } from './finder';
+import { buildTopicHints } from './topic-hints';
 
 const openDocViewerCmd = 'qt-core.openDocViewer';
 const openDocAtCursorCmd = 'qt-cpp.openDocAtCursor';
@@ -21,7 +22,8 @@ const openDocAtCursorCmd = 'qt-cpp.openDocAtCursor';
 export function addDocSupport(context: ExtensionContext) {
   context.subscriptions.push(
     commands.registerCommand(openDocAtCursorCmd, openDocAtCursor),
-    languages.registerHoverProvider([{ language: 'cmake' }], { provideHover })
+    languages.registerHoverProvider([{ language: 'cmake' }], { provideHover }),
+    languages.registerHoverProvider([{ language: 'cpp' }], { provideHover: providerHoverCpp })
   );
 }
 
@@ -56,6 +58,13 @@ async function openDocAtCursor() {
   };
 
   await commands.executeCommand(openDocViewerCmd, output.docUri, options);
+}
+
+async function providerHoverCpp(doc: TextDocument, pos: Position) {
+  const hints = await buildTopicHints(doc, pos);
+  console.log(hints.toString());
+
+  return undefined;
 }
 
 async function provideHover(doc: TextDocument, pos: Position) {
