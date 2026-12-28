@@ -5,11 +5,12 @@ import {
   window,
   commands,
   languages,
+  Uri,
   Hover,
   Position,
   TextDocument,
-  ExtensionContext,
-  Uri
+  ColorThemeKind,
+  ExtensionContext
 } from 'vscode';
 
 import { createMarkdownString, showAutoDismissNotification } from 'qt-lib';
@@ -22,13 +23,11 @@ const openDocViewerCmd = 'qt-core.openDocViewer';
 const openDocAtCursorCmd = 'qt-cpp.openDocAtCursor';
 
 export function addDocSupport(context: ExtensionContext) {
-  const qtIcon = Uri.joinPath(context.extensionUri, 'res', 'icons', 'qt.png');
-
   context.subscriptions.push(
     commands.registerCommand(openDocAtCursorCmd, openDocAtCursor),
     languages.registerHoverProvider([{ language: 'cmake' }], { provideHover }),
     languages.registerHoverProvider([{ language: 'cpp' }], {
-      provideHover: async (doc, pos) => providerHoverCpp(doc, pos, qtIcon)
+      provideHover: async (doc, pos) => providerHoverCpp(doc, pos, context)
     })
   );
 }
@@ -66,7 +65,7 @@ async function openDocAtCursor() {
   await commands.executeCommand(openDocViewerCmd, output.docUri, options);
 }
 
-async function providerHoverCpp(doc: TextDocument, pos: Position, icon: Uri) {
+async function providerHoverCpp(doc: TextDocument, pos: Position, context: ExtensionContext) {
   const finder = new CppDocFinder(doc, pos);
   const output = await finder.find();
   if (!output || !finder.topic) {
@@ -80,11 +79,12 @@ async function providerHoverCpp(doc: TextDocument, pos: Position, icon: Uri) {
     syncPanelTitle: true
   };
 
+  const icon = getIconPath(context);
   const md = createMarkdownString({
     command: openDocViewerCmd,
     arg: [output.docUri, options],
     label: createCppHoverLabel(finder.topic),
-    prefix: `<img src="${icon.toString()}" width="24" height="16" align="absmiddle">&nbsp;`,
+    prefix: `<img src="${icon.toString()}" width="24" height="18" align="absmiddle">&nbsp;`,
     suffix: output.title ? '\n\n' + output.title : ''
   });
   md.supportHtml = true;
@@ -129,4 +129,17 @@ function createHoverLabel(topic: CMakeDocTopic): string {
   }
 
   return topic.name;
+}
+
+function getIconPath(context: ExtensionContext) {
+  const theme = window.activeColorTheme;
+  const isLight = theme.kind === ColorThemeKind.Light ||
+    theme.kind === ColorThemeKind.HighContrast;
+
+  return Uri.joinPath(
+    context.extensionUri,
+    'res',
+    'icons',
+    isLight ? 'qt-light.svg' : 'qt-dark.svg'
+  );
 }
