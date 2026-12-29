@@ -23,7 +23,7 @@ import {
 
 import { lookupQchEntry } from './qch-lookup';
 import { type CppDocTopic } from './topic';
-import { TopicHintsData, buildTopicHints } from './topic-hints';
+import { TopicHints, buildTopicHints } from './topic-hints';
 import { buildTopic } from './topic-builder';
 // import { parseQmlDocTopic } from './topic-parser.mts';
 
@@ -39,7 +39,7 @@ export class CppDocFinder {
   public readonly word: string;
 
   private _qt: { version: string; docsDir: string } | undefined;
-  private _topicHints: TopicHintsData | undefined;
+  private _topicHints: TopicHints | undefined;
 
   // private _scopes: string[] = [];
   private _docTopic: CppDocTopic | undefined;

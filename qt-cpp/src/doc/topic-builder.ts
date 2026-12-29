@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only
 
 import { SymbolKind } from "vscode";
-import { TopicHintsData } from "./topic-hints";
+import { TopicHints } from "./topic-hints";
 import { CppDocTopic } from "./topic";
 
-export function buildTopic(hints: TopicHintsData) {
-  switch (hints.semanticTokens.type.toLowerCase()) {
+export function buildTopic(hints: TopicHints) {
+  switch (hints.semantic.type.toLowerCase()) {
     case 'type': {
       // "def": [],
       // "typeDef": [
@@ -28,10 +28,10 @@ export function buildTopic(hints: TopicHintsData) {
         } as CppDocTopic;
       }
 
-      if (hints.doc.word.startsWith('Q')) {
+      if (hints.cursor.word.startsWith('Q')) {
         return {
           kind: 'type',
-          name: hints.doc.word
+          name: hints.cursor.word
         } as CppDocTopic
       }
 

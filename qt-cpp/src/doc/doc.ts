@@ -72,8 +72,6 @@ async function providerHoverCpp(doc: TextDocument, pos: Position, context: Exten
     return undefined;
   }
 
-  console.log(output);
-
   const options = {
     origin: 'code-editor',
     syncPanelTitle: true

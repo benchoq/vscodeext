@@ -19,130 +19,73 @@ export async function lookupQchEntry(docsDir: string, topic: CppDocTopic) {
     throw new Error(`Cannot open the QCH directory: ${docsDir}`);
   }
 
-  const lookup = new QchLookup(qchDir, topic);
-  return await lookup.lookupQch();
-}
+  switch (topic.kind) {
+    case 'type':
+      return (await qchDir.findIndex({ keyword: topic.name }, 1))[0];
 
-// internal
-class QchLookup {
-  constructor(
-    private readonly _qch: QchDirHandle,
-    private readonly _topic: CppDocTopic
-  ) {}
+    case 'method':
+      return await findMemberPage(qchDir, topic.className, topic.name);
 
-  async lookupQch(): Promise<QchIndexEntry | undefined> {
-    switch (this._topic.kind) {
-      case 'type':
-        return await this._findQch({ keyword: this._topic.name});
-
-      case 'method':
-        return await this._findMemberPage(this._topic.className, this._topic.name);
-      // case 'module':
-      //   return await this._findModulePage(this._topic.name);
-
-      // case 'type':
-      // case 'qt-object':
-      //   return await this._findTypePage(baseTypeName(this._topic.name));
-
-      // case 'signal':
-      // case 'property':
-      // case 'enum':
-      // case 'qt-method':
-      // case 'qt-property':
-      //   return await this._findMemberPage(
-      //     this._topic.owner,
-      //     this._topic.member
-      //   );
-
-      // case 'qt-enum':
-      //   return await this._findQch({ keyword: `Qt::${this._topic.name}` });
-
-      default:
-        return undefined;
-    }
+    default:
+      break;
   }
 
-  // private async _findModulePage(name: string) {
-  //   const parts = name.split('.');
-
-  //   for (let n = parts.length; n > 0; n--) {
-  //     const keyword = parts.slice(0, n).join('.');
-  //     const found = await this._findQch({
-  //       keyword,
-  //       fileNameLike: '%-qmlmodule.html'
-  //     });
-
-  //     if (found) {
-  //       return found;
-  //     }
-  //   }
-
-  //   return undefined;
-  // }
-
-  private async _findTypePage(name: string) {
-    return this._findQch({
-      keyword: name,
-      fileNameLike: name.toLowerCase() + '.html',
-      anchor: 'none'
-    });
-  }
-
-  private async _findMemberPage(className: string, name: string) {
-    // void name;
-    const type = await this._findTypePage(className);
-    if (!type) {
-      return undefined;
-    }
-
-    const membersRel = type.filePathRel.replace(/\.html$/, '-members.html');
-    const file = fsFile(path.join(this._qch.rootDir, membersRel));
-    if (!file.exists()) {
-      return undefined;
-    }
-
-    const escaped = name; //attr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`<a href="([^"]+)"[^>]*>${escaped}</a>`);
-    const membersDocAll = file.readAll().toString();
-    const hit = regex.exec(membersDocAll)?.[1];
-    if (!hit) {
-      return undefined;
-    }
-
-    const [linkRel = '', anchor = ''] = hit.split('#');
-    const filePathRel = path.join(path.dirname(membersRel), linkRel);
-    const title =
-      filePathRel === type.filePathRel
-        ? type.title
-        : await this._findPageTitle(name, filePathRel);
-
-    return {
-      name,
-      title,
-      filePathRel,
-      anchor
-    } as QchIndexEntry;
-  }
-
-  private async _findPageTitle(keyword: string, filePathRel: string) {
-    const found = await this._findQch({
-      keyword,
-      fileNameLike: path.basename(filePathRel)
-    });
-
-    return found?.title ?? '';
-  }
-
-  private async _findQch(query: QchIndexQuery) {
-    return (await this._qch.findIndex(query, 1))[0];
-  }
+  return undefined;
 }
 
 // helpers
-// function baseTypeName(typeName: string) {
-//   // drop the module qualifier from a type name, like:
-//   // 'T.Button'  -> 'Button'
-//   // 'Rectangle' -> 'Rectangle'
+async function findQch(qch: QchDirHandle, query: QchIndexQuery) {
+  return (await qch.findIndex(query, 1))[0];
+}
 
-//   return typeName.split('.').at(-1) ?? typeName;
-// }
+async function findTypePage(qch: QchDirHandle, name: string) {
+  return findQch(qch, {
+    keyword: name,
+    fileNameLike: name.toLowerCase() + '.html',
+    anchor: 'none'
+  });
+}
+
+async function findPageTitle(qch: QchDirHandle, keyword: string, filePathRel: string) {
+  const found = await findQch(qch, {
+    keyword,
+    fileNameLike: path.basename(filePathRel)
+  });
+
+  return found?.title ?? '';
+}
+
+async function findMemberPage(qch: QchDirHandle, className: string, name: string) {
+  const type = await findTypePage(qch, className);
+  if (!type) {
+    return undefined;
+  }
+
+  const membersRel = type.filePathRel.replace(/\.html$/, '-members.html');
+  const file = fsFile(path.join(qch.rootDir, membersRel));
+  if (!file.exists()) {
+    return undefined;
+  }
+
+  const escaped = name; //attr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`<a href="([^"]+)"[^>]*>${escaped}</a>`);
+  const membersDocAll = file.readAll().toString();
+  const hit = regex.exec(membersDocAll)?.[1];
+  if (!hit) {
+    return undefined;
+  }
+
+  const [linkRel = '', anchor = ''] = hit.split('#');
+  const filePathRel = path.join(path.dirname(membersRel), linkRel);
+  const title =
+    filePathRel === type.filePathRel
+      ? type.title
+      : await findPageTitle(qch, name, filePathRel);
+
+  return {
+    name,
+    title,
+    filePathRel,
+    anchor
+  } as QchIndexEntry;
+}
