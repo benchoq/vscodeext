@@ -7,6 +7,7 @@ import {
   languages,
   Uri,
   Hover,
+  HoverProvider,
   Position,
   TextDocument,
   ColorThemeKind,
@@ -14,130 +15,96 @@ import {
 } from 'vscode';
 
 import { createMarkdownString, showAutoDismissNotification } from 'qt-lib';
-import { CMakeDocTopic } from './topic';
-import { CMakeDocFinder } from './finder';
-import { CppDocFinder } from './cpp-finder';
-import { CppDocTopic } from './topic';
+import { QtDocPageLocator } from './doc-page-locator';
+import { getQtDocLanguageIds } from './doc-resolvers';
 
 const openDocViewerCmd = 'qt-core.openDocViewer';
 const openDocAtCursorCmd = 'qt-cpp.openDocAtCursor';
 
-export function addDocSupport(context: ExtensionContext) {
+const openOptions = {
+  origin: 'code-editor',
+  syncPanelTitle: true
+};
+
+export function addQtDocSupport(context: ExtensionContext) {
+  const lang = getQtDocLanguageIds().map((id) => ({ language: id }));
+
   context.subscriptions.push(
     commands.registerCommand(openDocAtCursorCmd, openDocAtCursor),
-    languages.registerHoverProvider([{ language: 'cmake' }], { provideHover }),
-    languages.registerHoverProvider([{ language: 'cpp' }], {
-      provideHover: async (doc, pos) => providerHoverCpp(doc, pos, context)
-    })
+    languages.registerHoverProvider(lang, new QtDocHoverProvider(context))
   );
 }
 
 // internal
+class QtDocHoverProvider implements HoverProvider {
+  constructor(private readonly _context: ExtensionContext) {}
+
+  public async provideHover(doc: TextDocument, pos: Position) {
+    const locator = new QtDocPageLocator(doc, pos);
+    const pageUri = await locator.findPage();
+    if (!pageUri || !locator.topic) {
+      return undefined;
+    }
+
+    const md = createMarkdownString({
+      command: openDocViewerCmd,
+      arg: [pageUri, openOptions],
+      label: locator.topic.label,
+      prefix: this._getIconHtml(),
+      suffix: locator.pageTitle ? '\n\n' + locator.pageTitle : ''
+    });
+    md.supportHtml = true;
+
+    return new Hover(md);
+  }
+
+  private _getIconHtml() {
+    const kind = window.activeColorTheme.kind;
+    const lightKind =
+      kind === ColorThemeKind.Light ||
+      kind === ColorThemeKind.HighContrast;
+
+    const uri = Uri.joinPath(
+      this._context.extensionUri,
+      'res', 'icons', lightKind ? 'qt-light.svg' : 'qt-dark.svg'
+    );
+
+    return /*html*/`
+      <img
+        src="${uri.toString()}"
+        width="24"
+        height="18"
+        align="absmiddle"
+      >&nbsp;
+    `;
+  }
+}
+
 async function openDocAtCursor() {
   const editor = window.activeTextEditor;
-  if (editor?.document.languageId !== 'cmake') {
+  if (!editor) {
     return;
   }
 
   const sel = editor.selection;
   const pos = sel.isEmpty ? sel.active : sel.start;
 
-  const finder = new CMakeDocFinder(editor.document, pos);
-  const output = await finder.find();
-  if (!output) {
-    if (!finder.topic) {
+  const locator = new QtDocPageLocator(editor.document, pos);
+  const pageUri = await locator.findPage();
+  if (!pageUri) {
+    if (!locator.topic) {
       return;
     }
 
-    const msg = finder.word
-      ? `Nothing found for '${finder.word}'`
+    const word = locator.cursor.readWord();
+    const msg = word
+      ? `Nothing found for '${word}'`
       : 'Nothing found at the cursor';
 
     showAutoDismissNotification('Qt documentation', msg);
     return;
   }
 
-  const options = {
-    origin: 'code-editor',
-    syncPanelTitle: true
-  };
-
-  await commands.executeCommand(openDocViewerCmd, output.docUri, options);
+  await commands.executeCommand(openDocViewerCmd, pageUri, openOptions);
 }
 
-async function providerHoverCpp(doc: TextDocument, pos: Position, context: ExtensionContext) {
-  const finder = new CppDocFinder(doc, pos);
-  const output = await finder.find();
-  if (!output || !finder.topic) {
-    return undefined;
-  }
-
-  const options = {
-    origin: 'code-editor',
-    syncPanelTitle: true
-  };
-
-  const icon = getIconPath(context);
-  const md = createMarkdownString({
-    command: openDocViewerCmd,
-    arg: [output.docUri, options],
-    label: createCppHoverLabel(finder.topic),
-    prefix: `<img src="${icon.toString()}" width="24" height="18" align="absmiddle">&nbsp;`,
-    suffix: output.title ? '\n\n' + output.title : ''
-  });
-  md.supportHtml = true;
-
-  return new Hover(md);
-}
-
-async function provideHover(doc: TextDocument, pos: Position) {
-  const finder = new CMakeDocFinder(doc, pos);
-  const output = await finder.find();
-  if (!output || !finder.topic) {
-    return undefined;
-  }
-
-  const options = {
-    origin: 'code-editor',
-    syncPanelTitle: true
-  };
-
-  const md = createMarkdownString({
-    command: openDocViewerCmd,
-    arg: [output.docUri, options],
-    label: createHoverLabel(finder.topic),
-    prefix: '$(book) ',
-    suffix: output.title ? '\n\n' + output.title : ''
-  });
-
-  return new Hover(md);
-}
-
-function createCppHoverLabel(topic: CppDocTopic): string {
-  if (topic.kind === 'method') {
-    return topic.name + '()';
-  }
-
-  return topic.name;
-}
-
-function createHoverLabel(topic: CMakeDocTopic): string {
-  if (topic.kind === 'command') {
-    return topic.name + '()';
-  }
-
-  return topic.name;
-}
-
-function getIconPath(context: ExtensionContext) {
-  const theme = window.activeColorTheme;
-  const isLight = theme.kind === ColorThemeKind.Light ||
-    theme.kind === ColorThemeKind.HighContrast;
-
-  return Uri.joinPath(
-    context.extensionUri,
-    'res',
-    'icons',
-    isLight ? 'qt-light.svg' : 'qt-dark.svg'
-  );
-}

@@ -1,13 +1,11 @@
-
 // Copyright (C) 2026 The Qt Company Ltd.
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only
 
-import { SymbolKind } from "vscode";
-import { TopicHints } from "./topic-hints";
-import { CppDocTopic } from "./topic";
+import { SymbolKind, DocumentSymbol } from "vscode";
+import { type CppDocTopic } from "./types";
 
-export function buildTopic(hints: TopicHints) {
-  switch (hints.semantic.type.toLowerCase()) {
+export function findCppDocTopic(semanticType: string, typePath: DocumentSymbol[], word: string) {
+  switch (semanticType.toLowerCase()) {
     case 'type': {
       // "def": [],
       // "typeDef": [
@@ -20,7 +18,7 @@ export function buildTopic(hints: TopicHints) {
       //   "type": "type",
       //   "modifiers": []
       // }
-      const lastType = hints.typePath.at(-1);
+      const lastType = typePath.at(-1);
       if (lastType?.kind === SymbolKind.Class) {
         return {
           kind: 'type',
@@ -28,10 +26,10 @@ export function buildTopic(hints: TopicHints) {
         } as CppDocTopic;
       }
 
-      if (hints.cursor.word.startsWith('Q')) {
+      if (word.startsWith('Q')) {
         return {
           kind: 'type',
-          name: hints.cursor.word
+          name: word
         } as CppDocTopic
       }
 
@@ -58,7 +56,7 @@ export function buildTopic(hints: TopicHints) {
       //     ]
       //   }
       // }
-      const lastType = hints.typePath.at(-1);
+      const lastType = typePath.at(-1);
       if (lastType?.kind === SymbolKind.Class) {
         return {
           kind: 'type',
@@ -96,8 +94,8 @@ export function buildTopic(hints: TopicHints) {
     //     ]
     //   }
     // }
-    const classTypeDef = hints.typePath.at(-2);
-    const methodTypeDef = hints.typePath.at(-1);
+    const classTypeDef = typePath.at(-2);
+    const methodTypeDef = typePath.at(-1);
     if (classTypeDef?.kind === SymbolKind.Class && methodTypeDef?.kind === SymbolKind.Method) {
       return {
         kind: 'method',
@@ -125,8 +123,8 @@ export function buildTopic(hints: TopicHints) {
       //   "type": "enumMember",
       //   "modifiers": []
       // }
-      const namespaceTypeDef = hints.typePath.at(-2);
-      const enumTypeDef = hints.typePath.at(-1);
+      const namespaceTypeDef = typePath.at(-2);
+      const enumTypeDef = typePath.at(-1);
       if (namespaceTypeDef?.kind === SymbolKind.Namespace && enumTypeDef?.kind === SymbolKind.Enum) {
         return {
           kind: 'enum-member',

@@ -5,26 +5,19 @@ import * as path from 'path';
 
 import {
   fsFile,
-  getCoreApi,
   type QchIndexQuery,
   type QchDirHandle,
   type QchIndexEntry
 } from 'qt-lib';
-import { type CppDocTopic } from './topic';
+import { type CppDocTopic } from './types';
 
-export async function lookupQchEntry(docsDir: string, topic: CppDocTopic) {
-  const core = await getCoreApi();
-  const qchDir = await core?.services.qch.openDir(docsDir);
-  if (!qchDir) {
-    throw new Error(`Cannot open the QCH directory: ${docsDir}`);
-  }
-
+export async function findCppQchEntry(qch: QchDirHandle, topic: CppDocTopic) {
   switch (topic.kind) {
     case 'type':
-      return (await qchDir.findIndex({ keyword: topic.name }, 1))[0];
+      return (await qch.findIndex({ keyword: topic.name }, 1))[0];
 
     case 'method':
-      return await findMemberPage(qchDir, topic.className, topic.name);
+      return await findMemberPage(qch, topic.className, topic.name);
 
     default:
       break;

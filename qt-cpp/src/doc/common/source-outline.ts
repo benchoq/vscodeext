@@ -9,7 +9,7 @@ import {
   DocumentSymbol as DocSymbol
 } from 'vscode';
 
-export class SourceFileOutline {
+export class SourceOutline {
   private constructor(private readonly _topLevels: DocSymbol[]) {}
 
   public pathTo(pos: Pos): DocSymbol[] {
@@ -22,7 +22,7 @@ export class SourceFileOutline {
       docUri
     );
 
-    return topLevels ? new SourceFileOutline(topLevels) : undefined;
+    return topLevels ? new SourceOutline(topLevels) : undefined;
   }
 }
 
