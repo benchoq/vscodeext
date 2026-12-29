@@ -9,25 +9,28 @@ import {
 } from 'vscode';
 import { SourceOutline } from './source-outline';
 
-// symbol
-export async function findDefinitionPath(cursor: Loc, what: 'def' | 'typedef') {
-  const def = await locateDefinition(cursor, what);
-  if (!def) {
-    return undefined;
-  }
+type DefinitionKind = 'def' | 'decl' | 'typedef';
 
-  const outline = await SourceOutline.build(def.uri);
-  return outline?.pathTo(def.range.start);
+const providerCmds: Record<DefinitionKind, string> = {
+  def: 'vscode.executeDefinitionProvider',
+  decl: 'vscode.executeDeclarationProvider',
+  typedef: 'vscode.executeTypeDefinitionProvider'
+};
+
+// symbol
+export async function findDefinitionPath(cursor: Loc, what: DefinitionKind) {
+  const def = await locateDefinition(cursor, what);
+  return def ? findSymbolPath(def) : undefined;
 }
 
-// internal
-async function locateDefinition(cursor: Loc, what: 'def' | 'typedef') {
-  const cmd = what === 'def'
-    ? 'vscode.executeDefinitionProvider'
-    : 'vscode.executeTypeDefinitionProvider';
+export async function findSymbolPath(loc: Loc) {
+  const outline = await SourceOutline.build(loc.uri);
+  return outline?.pathTo(loc.range.start);
+}
 
+export async function locateDefinition(cursor: Loc, what: DefinitionKind) {
   const all = await commands.executeCommand<Loc[] | LocLink[] | undefined>(
-    cmd,
+    providerCmds[what],
     cursor.uri,
     cursor.range.start
   );

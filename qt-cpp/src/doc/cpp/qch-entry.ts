@@ -13,26 +13,11 @@ import { type CppDocTopic } from './types';
 
 export async function findCppQchEntry(qch: QchDirHandle, topic: CppDocTopic) {
   switch (topic.kind) {
-    case 'type':
-      return (await qch.findIndex({ keyword: topic.name }, 1))[0];
+    case 'keyword':
+      return await findCppKeyword(qch, topic.keyword);
 
-    case 'method':
+    case 'member':
       return await findMemberPage(qch, topic.className, topic.name);
-
-    case 'macro':
-      return await findCppKeyword(qch, topic.name);
-
-    case 'function':
-      return await findCppKeyword(qch, topic.name);
-
-    case 'typedef':
-      return await findCppKeyword(qch, `<QtTypes>::${topic.name}`);
-
-    case 'qt-member':
-      return await findCppKeyword(qch, topic.name);
-
-    case 'enum-member':
-      return await findCppKeyword(qch, topic.name);
 
     default:
       break;
