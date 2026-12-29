@@ -19,6 +19,21 @@ export async function findCppQchEntry(qch: QchDirHandle, topic: CppDocTopic) {
     case 'method':
       return await findMemberPage(qch, topic.className, topic.name);
 
+    case 'macro':
+      return await findCppKeyword(qch, topic.name);
+
+    case 'function':
+      return await findCppKeyword(qch, topic.name);
+
+    case 'typedef':
+      return await findCppKeyword(qch, `<QtTypes>::${topic.name}`);
+
+    case 'qt-member':
+      return await findCppKeyword(qch, topic.name);
+
+    case 'enum-member':
+      return await findCppKeyword(qch, topic.name);
+
     default:
       break;
   }
@@ -27,6 +42,11 @@ export async function findCppQchEntry(qch: QchDirHandle, topic: CppDocTopic) {
 }
 
 // helpers
+async function findCppKeyword(qch: QchDirHandle, keyword: string) {
+  const all = await qch.findIndex({ keyword });
+  return all.find((e) => !/^(qml|cmake)-/.test(path.basename(e.filePathRel)));
+}
+
 async function findQch(qch: QchDirHandle, query: QchIndexQuery) {
   return (await qch.findIndex(query, 1))[0];
 }

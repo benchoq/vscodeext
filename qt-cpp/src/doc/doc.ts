@@ -49,9 +49,9 @@ class QtDocHoverProvider implements HoverProvider {
     const md = createMarkdownString({
       command: openDocViewerCmd,
       arg: [pageUri, openOptions],
-      label: locator.topic.label,
+      label: escapeMarkdown(locator.topic.label),
       prefix: this._getIconHtml(),
-      suffix: locator.pageTitle ? '\n\n' + locator.pageTitle : ''
+      suffix: locator.pageTitle ? '\n\n' + escapeMarkdown(locator.pageTitle) : ''
     });
     md.supportHtml = true;
 
@@ -108,3 +108,9 @@ async function openDocAtCursor() {
   await commands.executeCommand(openDocViewerCmd, pageUri, openOptions);
 }
 
+function escapeMarkdown(text: string) {
+  const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
+  return text
+    .replace(/[&<>]/g, (c) => entities[c] ?? c)
+    .replace(/[\\`*_[\]|]/g, (c) => '\\' + c);
+}
