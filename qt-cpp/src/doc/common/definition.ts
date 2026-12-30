@@ -5,45 +5,46 @@
 import {
   commands,
   Location as Loc,
-  LocationLink as LocLink
+  LocationLink as LocLink,
+  DocumentSymbol as Symbol,
 } from 'vscode';
 import { SourceOutline } from './source-outline';
 
-type DefinitionKind = 'def' | 'decl' | 'typedef';
-
-const providerCmds: Record<DefinitionKind, string> = {
+type Maybe<T> = Promise<T | undefined>;
+type ProviderKind = 'def' | 'decl' | 'typedef';
+const providerCmds: Record<ProviderKind, string> = {
   def: 'vscode.executeDefinitionProvider',
   decl: 'vscode.executeDeclarationProvider',
   typedef: 'vscode.executeTypeDefinitionProvider'
 };
 
 // symbol
-export async function findDefinitionPath(cursor: Loc, what: DefinitionKind) {
-  const def = await locateDefinition(cursor, what);
-  return def ? findSymbolPath(def) : undefined;
-}
-
-export async function findSymbolPath(loc: Loc) {
+export async function findSymbolPath(loc: Loc): Maybe<Symbol[]> {
   const outline = await SourceOutline.build(loc.uri);
   return outline?.pathTo(loc.range.start);
 }
 
-export async function locateDefinition(cursor: Loc, what: DefinitionKind) {
+export async function findSymbolPathVia(kind: ProviderKind, loc: Loc): Maybe<Symbol[]> {
+  const symbolLoc = await execProvider(kind, loc);
+  return symbolLoc ? findSymbolPath(symbolLoc) : undefined;
+}
+
+export async function execProvider(kind: ProviderKind, loc: Loc): Maybe<Loc> {
   const all = await commands.executeCommand<Loc[] | LocLink[] | undefined>(
-    providerCmds[what],
-    cursor.uri,
-    cursor.range.start
+    providerCmds[kind],
+    loc.uri,
+    loc.range.start
   );
 
-  const loc = all?.[0];
-  if (!loc) {
+  const first = all?.[0];
+  if (!first) {
     return undefined;
   }
 
-  return loc instanceof Loc
-    ? loc
+  return first instanceof Loc
+    ? first
     : new Loc(
-      loc.targetUri,
-      loc.targetSelectionRange ?? loc.targetRange
+      first.targetUri,
+      first.targetSelectionRange ?? first.targetRange
     );
 }

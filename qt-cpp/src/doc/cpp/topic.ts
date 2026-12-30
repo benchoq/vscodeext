@@ -3,17 +3,17 @@
 
 import { SymbolKind, DocumentSymbol, Location, Position } from "vscode";
 import { type SourceCursor } from "../common/source-cursor";
-import { findDefinitionPath, findSymbolPath, locateDefinition } from "../common/definition";
+import { findSymbolPathVia, findSymbolPath, execProvider } from "../common/definition";
 import { type CppDocTopic } from "./types";
 
+const funcKinds = [SymbolKind.Method, SymbolKind.Function];
 const classKinds = [SymbolKind.Class, SymbolKind.Struct];
 const scopeKinds = [SymbolKind.Namespace, ...classKinds];
-const funcKinds = [SymbolKind.Method, SymbolKind.Function];
 
 const macroAliases = new Map([
-  ['signals', 'Q_SIGNALS'],
+  ['emit', 'Q_EMIT'],
   ['slots', 'Q_SLOTS'],
-  ['emit', 'Q_EMIT']
+  ['signals', 'Q_SIGNALS'],
 ]);
 
 const keywordRules = [
@@ -36,6 +36,10 @@ const keywordRules = [
 ];
 
 export function findCppKeywordTopic(cursor: SourceCursor, word: string) {
+  // finds a topic from the word alone, without asking the language server:
+  // 'QString' -> keyword 'QString'
+  // 'AlignLeft' in 'Qt::AlignLeft' -> keyword 'Qt::AlignLeft'
+
   const qualified = word === 'Qt' ? '' : cursor.readWord(/Qt::\w+/);
   if (qualified) {
     return keywordTopic(qualified);
@@ -50,11 +54,15 @@ export function findCppKeywordTopic(cursor: SourceCursor, word: string) {
 }
 
 export async function findCppSymbolTopic(cursor: SourceCursor, word: string) {
+  // finds a topic from the declaration, the type, or the receiver of the word:
+  // 'show' in 'label.show()' -> member 'show' of 'QLabel'
+  // 'ReadOnly' in 'QFile::ReadOnly' -> keyword 'QIODeviceBase::ReadOnly'
+
   const { doc, pos } = cursor;
   const loc = new Location(doc.uri, pos);
   const { before, after } = splitLineAtWord(cursor);
 
-  const decl = await locateDefinition(loc, 'decl');
+  const decl = await execProvider('decl', loc);
   const isDecl = decl?.uri.toString() === doc.uri.toString() && decl.range.contains(pos);
   const isCall = !isDecl && /^\s*\(/.test(after);
 
@@ -65,7 +73,7 @@ export async function findCppSymbolTopic(cursor: SourceCursor, word: string) {
   }
 
   if (!isCall) {
-    const typePath = await findDefinitionPath(loc, 'typedef') ?? [];
+    const typePath = await findSymbolPathVia('typedef', loc) ?? [];
     const lastType = typePath.at(-1);
     if (lastType && classKinds.includes(lastType.kind)) {
       return keywordTopic(lastType.name);
@@ -81,15 +89,27 @@ export async function findCppSymbolTopic(cursor: SourceCursor, word: string) {
 }
 
 // helpers
-function keywordTopic(name: string, keyword = name, label = name): CppDocTopic {
-  return { kind: 'keyword', name, label, keyword };
-}
-
 function memberTopic(className: string, name: string): CppDocTopic {
+  // a member looked up in the class members page:
+  // ('QWidget', 'show') -> label 'show()'
+  // ('QCoreApplication', 'instance') -> label 'instance()'
+
   return { kind: 'member', name, label: name + '()', className };
 }
 
+function keywordTopic(name: string, keyword = name, label = name): CppDocTopic {
+  // a topic looked up by the QCH keyword:
+  // ('QString') -> keyword 'QString', label 'QString'
+  // ('qint64', '<QtTypes>::qint64') -> keyword '<QtTypes>::qint64', label 'qint64'
+
+  return { kind: 'keyword', name, label, keyword };
+}
+
 function topicFromDeclPath(declPath: DocumentSymbol[], word: string) {
+  // reads the symbol path of the declaration:
+  // ['QWidget', 'show()'] -> member 'show' of 'QWidget'
+  // ['QIODeviceBase', 'OpenModeFlag', 'ReadOnly'] -> keyword 'QIODeviceBase::ReadOnly'
+
   const last = declPath.at(-1);
   const parent = declPath.at(-2);
   const isFunc = last && funcKinds.includes(last.kind) && extractFuncName(last.name) === word;
@@ -107,6 +127,10 @@ function topicFromDeclPath(declPath: DocumentSymbol[], word: string) {
 }
 
 function splitLineAtWord(cursor: SourceCursor) {
+  // splits the line around the word at the cursor:
+  // 'label.show();' at 'show' -> { before: 'label.', after: '();' }
+  // 'QLabel label(title);' at 'label' -> { before: 'QLabel ', after: '(title);' }
+
   const r = cursor.doc.getWordRangeAtPosition(cursor.pos);
   return {
     before: r ? cursor.line.slice(0, r.start.character) : '',
@@ -115,6 +139,10 @@ function splitLineAtWord(cursor: SourceCursor) {
 }
 
 async function findReceiverClass(cursor: SourceCursor, before: string) {
+  // finds the class of the receiver right before the word:
+  // 'label.' -> type of 'label', e.g. 'QLabel'
+  // 'QCoreApplication::' -> 'QCoreApplication'
+
   const m = /(\w+)\s*(\.|->|::)\s*$/.exec(before);
   const receiver = m?.[1];
   if (!m || !receiver) {
@@ -126,8 +154,8 @@ async function findReceiverClass(cursor: SourceCursor, before: string) {
   }
 
   const { doc, pos } = cursor;
-  const at = new Location(doc.uri, new Position(pos.line, m.index));
-  const typePath = await findDefinitionPath(at, 'typedef') ?? [];
+  const loc = new Location(doc.uri, new Position(pos.line, m.index));
+  const typePath = await findSymbolPathVia('typedef', loc) ?? [];
   const last = typePath.at(-1);
   return last && classKinds.includes(last.kind) ? last.name : undefined;
 }

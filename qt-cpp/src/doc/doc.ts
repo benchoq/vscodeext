@@ -15,6 +15,7 @@ import {
 } from 'vscode';
 
 import { createMarkdownString, showAutoDismissNotification } from 'qt-lib';
+import { initSourceOutlineCache } from './common/source-outline';
 import { QtDocPageLocator } from './doc-page-locator';
 import { getQtDocLanguageIds } from './doc-resolvers';
 
@@ -31,7 +32,8 @@ export function addQtDocSupport(context: ExtensionContext) {
 
   context.subscriptions.push(
     commands.registerCommand(openDocAtCursorCmd, openDocAtCursor),
-    languages.registerHoverProvider(lang, new QtDocHoverProvider(context))
+    languages.registerHoverProvider(lang, new QtDocHoverProvider(context)),
+    ...initSourceOutlineCache()
   );
 }
 
